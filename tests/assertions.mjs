@@ -77,6 +77,13 @@ export async function allTests() {
 
   // —— 各任务在此追加测试 ——
 
+  const { readC2pa, setC2paModuleUrl } = await import('../c2pa-wasm.js').catch(() => ({}));
+  t('c2pa-wasm: CDN 不可达时优雅降级', async () => {
+    setC2paModuleUrl('https://cdn.jsdelivr.net/npm/this-package-does-not-exist-12345/+esm');
+    const r = await readC2pa(bufFromStr('whatever'));
+    assert(r.present === true && r.degraded === true && r.error, JSON.stringify(r));
+  });
+
   const { hasC2pa } = await import('../c2pa-probe.js').catch(() => ({}));
   t('c2pa-probe: 检测到 jumb box', () => {
     assert(hasC2pa(bufFromStr('....jumb....c2pa....')) === true);
