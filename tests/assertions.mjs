@@ -77,6 +77,24 @@ export async function allTests() {
 
   // —— 各任务在此追加测试 ——
 
+  const { scanFingerprints } = await import('../fingerprints.js').catch(() => ({}));
+  t('fingerprints: Midjourney job 标识(强)', () => {
+    const hits = scanFingerprints([{ group: 'exif', key: 'Software', value: 'mj_abc123' }], '');
+    assert(hits.some(h => h.vendor === 'Midjourney' && h.strength === 'strong'), JSON.stringify(hits));
+  });
+  t('fingerprints: 原始字节命中 DALL-E(强)', () => {
+    const hits = scanFingerprints([], 'some bytes mentioning dall-e tool here');
+    assert(hits.some(h => h.vendor === 'OpenAI'), JSON.stringify(hits));
+  });
+  t('fingerprints: 弱关键词单独命中为 weak', () => {
+    const hits = scanFingerprints([{ group: 'exif', key: 'Software', value: 'AI' }], '');
+    assert(hits.some(h => h.strength === 'weak'), JSON.stringify(hits));
+  });
+  t('fingerprints: 普通相机图无命中', () => {
+    const hits = scanFingerprints([{ group: 'exif', key: 'Software', value: 'Canon EOS 5D' }], '');
+    assert(hits.length === 0, JSON.stringify(hits));
+  });
+
   const { extractMetadata } = await import('../metadata.js').catch(() => ({}));
   t('metadata: JPEG EXIF 提取 Software', () => {
     const fields = extractMetadata(jpegWith(minimalTiff('3101', 'Test'), null), 'jpeg');
