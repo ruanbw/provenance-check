@@ -11,7 +11,7 @@ export function hasC2pa(buffer) {
     const end = Math.min(total, off + chunkSize);
     const chunk = overlap + enc.decode(bytes.subarray(off, end));
     for (const m of MARKERS) if (chunk.indexOf(m) >= 0) return true;
-    overlap = chunk.slice(-16); // 保留尾部避免跨块漏检
+    overlap = chunk.slice(-24); // 保留尾部避免跨块漏检(须 > 最长 marker 18 字符)
   }
   return false;
 }

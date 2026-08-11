@@ -93,6 +93,12 @@ export async function allTests() {
     assert(hasC2pa(bufFromStr('just a normal file without any markers')) === false);
   });
 
+  t('c2pa-probe: 跨块边界检测最长 marker(ContentCredentials,18 字符)', () => {
+    const big = new Uint8Array(1024 * 1024 + 100);
+    big.set(strBytes('ContentCredentials'), 1024 * 1024 - 17); // 前 17 字符跨块尾
+    assert(hasC2pa(big.buffer) === true);
+  });
+
   const { scanFingerprints } = await import('../fingerprints.js').catch(() => ({}));
   t('fingerprints: Midjourney job 标识(强)', () => {
     const hits = scanFingerprints([{ group: 'exif', key: 'Software', value: 'mj_abc123' }], '');
