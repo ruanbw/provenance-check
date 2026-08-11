@@ -77,6 +77,29 @@ export async function allTests() {
 
   // —— 各任务在此追加测试 ——
 
+  const { extractMetadata } = await import('../metadata.js').catch(() => ({}));
+  t('metadata: JPEG EXIF 提取 Software', () => {
+    const fields = extractMetadata(jpegWith(minimalTiff('3101', 'Test'), null), 'jpeg');
+    const sw = fields.find(f => f.key === 'Software');
+    assert(sw && sw.value === 'Test', 'Software 应为 Test,实际 ' + JSON.stringify(fields));
+  });
+  t('metadata: XMP 提取 DigitalSourceType', () => {
+    const xmp = '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF><rdf:Description ' +
+      'xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"><photoshop:DocumentAncestors>' +
+      '<rdf:Bag><rdf:li>trainedAlgorithmicMedia</rdf:li></rdf:Bag></photoshop:DocumentAncestors>' +
+      '</rdf:Description></rdf:RDF></x:xmpmeta>';
+    const fields = extractMetadata(jpegWith(null, xmp), 'jpeg');
+    assert(fields.some(f => f.key === 'DigitalSourceType' && f.value === 'trainedAlgorithmicMedia'), JSON.stringify(fields));
+  });
+  t('metadata: 无元数据 JPEG 返回空数组', () => {
+    const fields = extractMetadata(jpegWith(null, null), 'jpeg');
+    assert(Array.isArray(fields) && fields.length === 0);
+  });
+  t('metadata: mp4 本阶段返回空数组', () => {
+    const fields = extractMetadata(bufFromStr('ftypisom'), 'mp4');
+    assert(Array.isArray(fields) && fields.length === 0);
+  });
+
   const { detectFileType } = await import('../file-type.js');
   t('file-type: 识别 JPEG', () => assert(detectFileType(concatBytes(new Uint8Array([0xFF, 0xD8, 0xFF]), new Uint8Array(3))) === 'jpeg'));
   t('file-type: 识别 PNG', () => assert(detectFileType(PNG_SIG.buffer) === 'png'));
