@@ -76,6 +76,22 @@ export async function allTests() {
   };
 
   // —— 各任务在此追加测试 ——
+  const { runPipeline } = await import('../worker.js').catch(() => ({}));
+  t('pipeline: 不支持类型返回 error', async () => {
+    const r = await runPipeline(bufFromStr('some plain text file'));
+    assert(r.error === 'unsupported', JSON.stringify(r));
+  });
+  t('pipeline: 无凭证 JPEG 完整走通(含 EXIF)', async () => {
+    const jpeg = jpegWith(minimalTiff('3101', 'AI'), null); // Software=AI → 1 个 weak 指纹
+    const r = await runPipeline(jpeg);
+    assert(r.type === 'jpeg' && r.c2pa.present === false && r.verdict.level === 'uncertain', JSON.stringify(r));
+  });
+  t('pipeline: 带 c2pa 标记文件 → wasm 降级路径', async () => {
+    setC2paModuleUrl('https://cdn.jsdelivr.net/npm/this-package-does-not-exist-12345/+esm'); // 确保降级
+    const jpeg = jpegWith(null, 'xmp content with c2pa marker inside');
+    const r = await runPipeline(jpeg);
+    assert(r.c2pa.present === true && r.c2pa.degraded === true, JSON.stringify(r.c2pa));
+  });
 
   const { readC2pa, setC2paModuleUrl } = await import('../c2pa-wasm.js').catch(() => ({}));
   t('c2pa-wasm: CDN 不可达时优雅降级', async () => {
