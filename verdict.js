@@ -18,15 +18,23 @@ export function makeVerdict({ c2pa, fields, fingerprints }) {
   }
   const strong = fingerprints.filter(f => f.strength === 'strong');
   const weak = fingerprints.filter(f => f.strength === 'weak');
+  const medium = fingerprints.filter(f => f.strength === 'medium');
   const hasDst = dst && dst.value === 'trainedAlgorithmicMedia';
   if (hasDst || strong.length >= 2 || (strong.length === 1 && weak.length >= 1)) {
     return { level: 'likely', title: '高度疑似 AI 生成', summary: `检测到 ${evidence.length} 项 AI 痕迹,高度疑似 AI 生成`, evidence };
   }
-  if (strong.length === 1 || weak.length >= 2) {
+  if (strong.length === 1 || weak.length >= 2 || medium.length >= 1) {
     return { level: 'uncertain', title: '存在 AI 痕迹', summary: '检测到少量 AI 相关痕迹,证据不足以下定论', evidence };
   }
   if (weak.length === 1) {
     return { level: 'uncertain', title: '存在 AI 痕迹', summary: '检测到 1 项弱痕迹,证据不足以下定论', evidence };
+  }
+  if (c2pa && c2pa.present && c2pa.degraded) {
+    return {
+      level: 'uncertain', title: '发现 C2PA 凭证,但无法离线验证',
+      summary: '发现 C2PA 凭证,但无法离线验证(网络受限),无法确认其真伪',
+      evidence,
+    };
   }
   return {
     level: 'none', title: '未检测到 AI 痕迹',

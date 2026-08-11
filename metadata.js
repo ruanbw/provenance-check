@@ -116,7 +116,11 @@ function extractPngFields(bytes) {
 function extractWebpFields(bytes) {
   const fields = [];
   const exif = findChunk(bytes, 'EXIF', 12, true);
-  if (exif) fields.push(...parseExifData(exif));
+  if (exif) {
+    // 规范:EXIF chunk 的 payload 以 'EXIF' 4 字节前缀开头,其后才是 TIFF 头
+    const tiff = asciiAt(exif, 0, 4) === 'EXIF' ? exif.subarray(4) : exif;
+    fields.push(...parseExifData(tiff));
+  }
   const xmp = findChunk(bytes, 'XMP ', 12, true);
   if (xmp) fields.push(...parseXmpXml(enc.decode(xmp)));
   return fields;

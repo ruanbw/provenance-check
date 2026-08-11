@@ -2,9 +2,9 @@
 let moduleUrl = 'https://cdn.jsdelivr.net/npm/c2pa/+esm';
 export function setC2paModuleUrl(url) { moduleUrl = url; } // 测试注入用
 
-function interpret(result) {
+export function interpret(result) {
   const ms = result?.manifestStore;
-  if (!ms) return { present: true, validated: false, detail: '凭证结构不完整' };
+  if (!ms) return { present: false };
   const active = ms.active_manifest || Object.values(ms.manifests || {})[0] || null;
   const statuses = ms.validation_status || [];
   const bad = statuses.filter(s => s.ok === false);

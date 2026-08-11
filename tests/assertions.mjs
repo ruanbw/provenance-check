@@ -117,11 +117,15 @@ export async function allTests() {
     assert(r.c2pa.present === true && r.c2pa.degraded === true, JSON.stringify(r.c2pa));
   });
 
-  const { readC2pa, setC2paModuleUrl } = await import('../c2pa-wasm.js').catch(() => ({}));
+  const { readC2pa, setC2paModuleUrl, interpret } = await import('../c2pa-wasm.js').catch(() => ({}));
   t('c2pa-wasm: CDN 不可达时优雅降级', async () => {
     setC2paModuleUrl('https://cdn.jsdelivr.net/npm/this-package-does-not-exist-12345/+esm');
     const r = await readC2pa(bufFromStr('whatever'));
     assert(r.present === true && r.degraded === true && r.error, JSON.stringify(r));
+  });
+  t('c2pa-wasm: 无 manifestStore 视为无凭证', () => {
+    assert(interpret({}).present === false, JSON.stringify(interpret({})));
+    assert(interpret({ manifestStore: null }).present === false, JSON.stringify(interpret({ manifestStore: null })));
   });
 
   const { hasC2pa } = await import('../c2pa-probe.js').catch(() => ({}));
@@ -203,7 +207,8 @@ export async function allTests() {
   });
   t('metadata: WebP EXIF chunk 提取', () => {
     const tiff = minimalTiff('3101', 'Test');
-    const chunk = concatBytes(strBytes('EXIF'), u32le(tiff.length), tiff);
+    const payload = concatBytes(strBytes('EXIF'), tiff); // 规范:payload = 'EXIF' 前缀 + TIFF
+    const chunk = concatBytes(strBytes('EXIF'), u32le(payload.byteLength), payload);
     const webp = concatBytes(strBytes('RIFF'), u32le(chunk.byteLength + 4), strBytes('WEBP'), chunk);
     const fields = extractMetadata(webp, 'webp');
     assert(fields.some(f => f.key === 'Software' && f.value === 'Test'), JSON.stringify(fields));
@@ -265,13 +270,19 @@ export async function allTests() {
     const v = makeVerdict({ c2pa: { present: false }, fields: [], fingerprints: [{ vendor: '通用AI痕迹', strength: 'weak', note: 'x' }] });
     assert(v.level === 'uncertain', JSON.stringify(v));
   });
+  t('verdict: 单个 medium 指纹 → uncertain', () => {
+    const v = makeVerdict({ c2pa: { present: false }, fields: [], fingerprints: [{ vendor: '国产厂商', strength: 'medium', note: '国内厂商标识' }] });
+    assert(v.level === 'uncertain', JSON.stringify(v));
+  });
   t('verdict: 无命中 → none(含免责文案)', () => {
     const v = makeVerdict({ c2pa: { present: false }, fields: [], fingerprints: [] });
     assert(v.level === 'none' && v.summary.includes('不代表'), JSON.stringify(v));
   });
   t('verdict: degraded 凭证不算 tampered', () => {
     const v = makeVerdict({ c2pa: { present: true, degraded: true }, fields: [], fingerprints: [] });
-    assert(v.level === 'none' || v.level === 'uncertain', JSON.stringify(v));
+    assert(v.level === 'uncertain', JSON.stringify(v));
+    assert(!v.summary.includes('未检测到'), JSON.stringify(v));
+    assert(v.summary.includes('无法离线验证'), JSON.stringify(v));
   });
 
   // —— 执行与收集 ——
