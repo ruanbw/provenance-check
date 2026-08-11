@@ -191,6 +191,49 @@ export async function allTests() {
   t('file-type: 识别 MP3', () => assert(detectFileType(bufFromStr('ID3\x03\x00\x00\x00\x00\x00\x00')) === 'mp3'));
   t('file-type: 未知类型返回 unknown', () => assert(detectFileType(bufFromStr('hello')) === 'unknown'));
 
+
+  const { makeVerdict } = await import('../verdict.js').catch(() => ({}));
+  t('verdict: C2PA 验签通过 → confirmed', () => {
+    const v = makeVerdict({ c2pa: { present: true, validated: true, generator: 'Adobe Firefly' }, fields: [], fingerprints: [] });
+    assert(v.level === 'confirmed' && v.summary.includes('Adobe Firefly'), JSON.stringify(v));
+  });
+  t('verdict: C2PA 验签失败 → tampered', () => {
+    const v = makeVerdict({ c2pa: { present: true, validated: false }, fields: [], fingerprints: [] });
+    assert(v.level === 'tampered', JSON.stringify(v));
+  });
+  t('verdict: DigitalSourceType=trainedAlgorithmicMedia → likely', () => {
+    const v = makeVerdict({ c2pa: { present: false }, fields: [{ group: 'xmp', key: 'DigitalSourceType', value: 'trainedAlgorithmicMedia' }], fingerprints: [] });
+    assert(v.level === 'likely', JSON.stringify(v));
+  });
+  t('verdict: 两个强指纹 → likely', () => {
+    const fp = [
+      { vendor: 'Midjourney', strength: 'strong', note: 'a' },
+      { vendor: 'OpenAI', strength: 'strong', note: 'b' },
+    ];
+    const v = makeVerdict({ c2pa: { present: false }, fields: [], fingerprints: fp });
+    assert(v.level === 'likely' && v.evidence.length === 2, JSON.stringify(v));
+  });
+  t('verdict: 1 强 1 弱 → likely', () => {
+    const fp = [
+      { vendor: 'Midjourney', strength: 'strong', note: 'a' },
+      { vendor: '通用AI痕迹', strength: 'weak', note: 'x' },
+    ];
+    const v = makeVerdict({ c2pa: { present: false }, fields: [], fingerprints: fp });
+    assert(v.level === 'likely', JSON.stringify(v));
+  });
+  t('verdict: 单弱指纹 → uncertain', () => {
+    const v = makeVerdict({ c2pa: { present: false }, fields: [], fingerprints: [{ vendor: '通用AI痕迹', strength: 'weak', note: 'x' }] });
+    assert(v.level === 'uncertain', JSON.stringify(v));
+  });
+  t('verdict: 无命中 → none(含免责文案)', () => {
+    const v = makeVerdict({ c2pa: { present: false }, fields: [], fingerprints: [] });
+    assert(v.level === 'none' && v.summary.includes('不代表'), JSON.stringify(v));
+  });
+  t('verdict: degraded 凭证不算 tampered', () => {
+    const v = makeVerdict({ c2pa: { present: true, degraded: true }, fields: [], fingerprints: [] });
+    assert(v.level === 'none' || v.level === 'uncertain', JSON.stringify(v));
+  });
+
   // —— 执行与收集 ——
   const out = [];
   for (const r of results) {
