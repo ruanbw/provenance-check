@@ -77,6 +77,22 @@ export async function allTests() {
 
   // —— 各任务在此追加测试 ——
 
+  const { hasC2pa } = await import('../c2pa-probe.js').catch(() => ({}));
+  t('c2pa-probe: 检测到 jumb box', () => {
+    assert(hasC2pa(bufFromStr('....jumb....c2pa....')) === true);
+  });
+  t('c2pa-probe: 检测到 c2pa 字符串', () => {
+    assert(hasC2pa(bufFromStr('normal bytes then c2pa manifest here')) === true);
+  });
+  t('c2pa-probe: 跨块边界检测(>1MB 文件)', () => {
+    const big = new Uint8Array(1024 * 1024 + 100);
+    big.set(strBytes('c2pa'), 1024 * 1024 - 10); // 跨 1MB 分块边界
+    assert(hasC2pa(big.buffer) === true);
+  });
+  t('c2pa-probe: 普通文件返回 false', () => {
+    assert(hasC2pa(bufFromStr('just a normal file without any markers')) === false);
+  });
+
   const { scanFingerprints } = await import('../fingerprints.js').catch(() => ({}));
   t('fingerprints: Midjourney job 标识(强)', () => {
     const hits = scanFingerprints([{ group: 'exif', key: 'Software', value: 'mj_abc123' }], '');
