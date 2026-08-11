@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>provenance-check 测试</title>
+<style>body{font-family:system-ui;max-width:760px;margin:2em auto}.pass{color:#16a34a}.fail{color:#dc2626}</style></head>
+<body><h1>provenance-check 测试</h1><ul id="out"></ul>
+<script type="module">
+import { allTests } from './tests/assertions.mjs';
+const results = await allTests();
+const out = document.getElementById('out');
+for (const r of results) {
+  const li = document.createElement('li');
+  li.className = r.pass ? 'pass' : 'fail';
+  li.textContent = (r.pass ? '✅ ' : '❌ ') + r.name + (r.err ? ' — ' + r.err : '');
+  out.appendChild(li);
+}
+</script></body></html>
