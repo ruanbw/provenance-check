@@ -70,8 +70,102 @@ function extractJpegFields(bytes) {
   return fields;
 }
 
+// 通用 chunk 扫描:PNG 用大端长度(le=false),RIFF/WebP 用小端(le=true)
+function findChunk(bytes, chunkType, start, le) {
+  let i = start;
+  while (i + 8 <= bytes.length) {
+    // 兼容两种 chunk 头:PNG 风格 length(4)+type(4);RIFF/WebP 风格 type(4)+size(4)
+    const riffStyle = asciiAt(bytes, i, 4) === chunkType;
+    const len = riffStyle ? readU32(bytes, i + 4, le) : readU32(bytes, i, le);
+    const type = riffStyle ? chunkType : asciiAt(bytes, i + 4, 4);
+    if (type === chunkType) return bytes.subarray(i + 8, i + 8 + Math.min(len, bytes.length - i - 8));
+    // PNG(le=false):12 字节头(len+type+CRC)、无 padding;RIFF/WebP(le=true):8 字节头+数据+奇偶 padding
+    i += le ? 8 + len + (len % 2) : 12 + len;
+  }
+  return null;
+}
+
+function extractPngFields(bytes) {
+  const fields = [];
+  const exif = findChunk(bytes, 'eXIf', 8, false);
+  if (exif) fields.push(...parseExifData(exif));
+  let i = 8;
+  while (i + 8 <= bytes.length) {
+    const len = readU32(bytes, i, false);
+    const type = asciiAt(bytes, i + 4, 4);
+    if (type === 'iTXt') {
+      const data = bytes.subarray(i + 8, i + 8 + len);
+      const s = enc.decode(data);
+      const keyEnd = s.indexOf('\0');
+      if (keyEnd < 0) { i += 12 + len; continue; }
+      const compFlag = data[keyEnd + 1];
+      const langStart = keyEnd + 3;
+      const langEnd = data.indexOf(0, langStart);
+      // 容错:数据缺 translated 结束 NUL 时(text 紧随 lang\0 之后),transEnd 回退到 langEnd
+      let transEnd = data.indexOf(0, langEnd + 1);
+      if (transEnd < 0) transEnd = langEnd;
+      if (compFlag === 0 && langEnd > 0 && transEnd > 0 && s.slice(0, keyEnd) === 'XML:com.adobe.xmp') {
+        fields.push(...parseXmpXml(enc.decode(data.subarray(transEnd + 1))));
+      }
+    }
+    i += 12 + len;
+  }
+  return fields;
+}
+
+function extractWebpFields(bytes) {
+  const fields = [];
+  const exif = findChunk(bytes, 'EXIF', 12, true);
+  if (exif) fields.push(...parseExifData(exif));
+  const xmp = findChunk(bytes, 'XMP ', 12, true);
+  if (xmp) fields.push(...parseXmpXml(enc.decode(xmp)));
+  return fields;
+}
+
+// MP4/WAV:轻量字符串标签提取(完整 box 树超出第一版范围)
+const TEXT_LABELS = ['Lavf', 'HandBrake', 'x264', 'libvpx', 'encoder', 'com.apple.quicktime', 'isom', 'mp42'];
+function extractTextLabels(bytes, labels) {
+  const fields = [];
+  const hay = enc.decode(bytes.subarray(0, Math.min(bytes.length, 4 * 1024 * 1024)));
+  for (const label of labels) {
+    const idx = hay.indexOf(label);
+    if (idx >= 0) {
+      const start = Math.max(0, idx - 20);
+      const raw = hay.slice(start, Math.min(hay.length, idx + label.length + 40)).replace(/[^\x20-\x7E]/g, '·');
+      fields.push({ group: 'text', key: 'label', value: `${label}: …${raw}…` });
+    }
+  }
+  return fields;
+}
+
+function extractId3Fields(bytes) {
+  const fields = [];
+  if (asciiAt(bytes, 0, 3) !== 'ID3') return fields;
+  let i = 10;
+  while (i + 10 <= bytes.length) {
+    const id = asciiAt(bytes, i, 4);
+    if (!/^[A-Z0-9]{4}$/.test(id)) break;
+    let size = 0;
+    for (let k = 0; k < 4; k++) size = (size << 7) | (bytes[i + 4 + k] & 0x7F);
+    const data = bytes.subarray(i + 10, i + 10 + size);
+    if (id === 'TXXX') {
+      const nul = data.indexOf(0);
+      if (nul >= 0) fields.push({ group: 'id3', key: 'TXXX', value: asciiAt(data, nul + 1, data.length - nul - 1) });
+    } else if (id.startsWith('T')) {
+      fields.push({ group: 'id3', key: id, value: asciiAt(data, 1, data.length - 1) });
+    }
+    i += 10 + size;
+  }
+  return fields;
+}
+
 export function extractMetadata(buffer, fileType) {
   const bytes = new Uint8Array(buffer);
   if (fileType === 'jpeg') return extractJpegFields(bytes);
-  return []; // 其余类型在 Task 3 实现
+  if (fileType === 'png') return extractPngFields(bytes);
+  if (fileType === 'webp') return extractWebpFields(bytes);
+  if (fileType === 'mp4') return extractTextLabels(bytes, TEXT_LABELS);
+  if (fileType === 'mp3') return extractId3Fields(bytes);
+  if (fileType === 'wav') return extractTextLabels(bytes, ['Lavf', 'encoder']);
+  return [];
 }

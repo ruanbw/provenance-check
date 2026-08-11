@@ -30,7 +30,7 @@ export async function allTests() {
   const assert = (cond, msg) => { if (!cond) throw new Error(msg || 'assertion failed'); };
 
   // —— 字节构造 helper ——
-  const concatBytes = (...arrays) => { const total = arrays.reduce((s, a) => s + a.length, 0); const out = new Uint8Array(total); let off = 0; for (const a of arrays) { out.set(a, off); off += a.length; } return out.buffer; };
+  const concatBytes = (...arrays) => { const total = arrays.reduce((s, a) => s + (a.byteLength ?? a.length), 0); const out = new Uint8Array(total); let off = 0; for (const a of arrays) { out.set(a instanceof ArrayBuffer ? new Uint8Array(a) : a, off); off += a.byteLength ?? a.length; } return out.buffer; };
   const strBytes = (s) => new TextEncoder().encode(s);
   const u16be = (n) => new Uint8Array([(n >> 8) & 0xFF, n & 0xFF]);
   const u32be = (n) => new Uint8Array([(n >>> 24) & 0xFF, (n >>> 16) & 0xFF, (n >>> 8) & 0xFF, n & 0xFF]);
@@ -95,9 +95,44 @@ export async function allTests() {
     const fields = extractMetadata(jpegWith(null, null), 'jpeg');
     assert(Array.isArray(fields) && fields.length === 0);
   });
-  t('metadata: mp4 本阶段返回空数组', () => {
+  t('metadata: mp4 提取字符串标签', () => {
     const fields = extractMetadata(bufFromStr('ftypisom'), 'mp4');
-    assert(Array.isArray(fields) && fields.length === 0);
+    assert(fields.some(f => f.key === 'label' && f.value.includes('isom')), JSON.stringify(fields));
+  });
+
+  t('metadata: PNG eXIf 提取 Software', () => {
+    const fields = extractMetadata(pngWithChunk('eXIf', minimalTiff('3101', 'Test')), 'png');
+    assert(fields.some(f => f.key === 'Software' && f.value === 'Test'), JSON.stringify(fields));
+  });
+  t('metadata: PNG iTXt 提取 XMP', () => {
+    const xml = '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF><rdf:Description ' +
+      'xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"><photoshop:DocumentAncestors>' +
+      '<rdf:Bag><rdf:li>trainedAlgorithmicMedia</rdf:li></rdf:Bag></photoshop:DocumentAncestors>' +
+      '</rdf:Description></rdf:RDF></x:xmpmeta>';
+    // iTXt 数据:keyword\0 compFlag(0) compMethod(0) lang\0 translated\0 text
+    const itxt = concatBytes(strBytes('XML:com.adobe.xmp'), new Uint8Array([0, 0, 0]), strBytes('\0'), strBytes(xml));
+    const fields = extractMetadata(pngWithChunk('iTXt', new Uint8Array(itxt)), 'png');
+    assert(fields.some(f => f.key === 'DigitalSourceType' && f.value === 'trainedAlgorithmicMedia'), JSON.stringify(fields));
+  });
+  t('metadata: WebP EXIF chunk 提取', () => {
+    const tiff = minimalTiff('3101', 'Test');
+    const chunk = concatBytes(strBytes('EXIF'), u32le(tiff.length), tiff);
+    const webp = concatBytes(strBytes('RIFF'), u32le(chunk.byteLength + 4), strBytes('WEBP'), chunk);
+    const fields = extractMetadata(webp, 'webp');
+    assert(fields.some(f => f.key === 'Software' && f.value === 'Test'), JSON.stringify(fields));
+  });
+  t('metadata: MP4 提取编码器文本', () => {
+    const mp4 = concatBytes(u32be(16), strBytes('ftypisom'), strBytes('Lavf58.30.1'));
+    const fields = extractMetadata(mp4, 'mp4');
+    assert(fields.some(f => f.value.includes('Lavf')), JSON.stringify(fields));
+  });
+  t('metadata: MP3 ID3 TXXX 提取', () => {
+    // ID3v2.3 头 + TXXX 帧:ID + syncsafe 大小 + flags + 数据("HINT\0DALL-E\0")
+    const data = concatBytes(strBytes('HINT\0DALL-E\0'));
+    const frame = concatBytes(strBytes('TXXX'), new Uint8Array([0, 0, 0, data.byteLength]), new Uint8Array([0, 0]), data);
+    const id3 = concatBytes(strBytes('ID3'), new Uint8Array([3, 0, 0, 0, 0, 0, 0]), frame);
+    const fields = extractMetadata(id3, 'mp3');
+    assert(fields.some(f => f.key === 'TXXX' && f.value.includes('DALL-E')), JSON.stringify(fields));
   });
 
   const { detectFileType } = await import('../file-type.js');
