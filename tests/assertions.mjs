@@ -4,8 +4,8 @@
 // —— 浏览器专属 API 的 node stub(document 不存在时启用,仅够 report.js 测试用)——
 if (typeof document === 'undefined') {
   function createEl(tag) {
-    return {
-      tagName: tag, children: [], className: '', textContent: '', innerHTML: '',
+    const el = {
+      tagName: tag, children: [], className: '', _text: '', innerHTML: '',
       appendChild(c) { this.children.push(c); return c; },
       querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
       querySelectorAll(sel) {
@@ -20,6 +20,12 @@ if (typeof document === 'undefined') {
         return out;
       },
     };
+    // textContent 按 DOM 语义聚合自身与后代文本(getter),赋值走 setter
+    Object.defineProperty(el, 'textContent', {
+      get() { return this._text + this.children.map(c => c.textContent || '').join(''); },
+      set(v) { this._text = v; },
+    });
+    return el;
   }
   globalThis.document = { createElement: createEl };
 }
@@ -76,6 +82,24 @@ export async function allTests() {
   };
 
   // —— 各任务在此追加测试 ——
+  const { renderReport, renderError } = await import('../report.js').catch(() => ({}));
+  t('report: 渲染判定徽章与卡片', () => {
+    const el = document.createElement('div');
+    renderReport(el, {
+      type: 'jpeg',
+      c2pa: { present: true, validated: true, generator: 'Adobe Firefly' },
+      fields: [{ group: 'exif', key: 'Software', value: 'Adobe Firefly' }],
+      fingerprints: [],
+      verdict: { level: 'confirmed', title: '确定由 AI 工具生成', summary: '确定由 Adobe Firefly 生成', evidence: ['x'] },
+    });
+    assert(el.querySelector('.badge') && el.querySelectorAll('.card').length === 5, '应有徽章与 5 张卡片');
+  });
+  t('report: 渲染错误', () => {
+    const el = document.createElement('div');
+    renderError(el, '不支持的文件类型');
+    assert(el.textContent.includes('不支持的文件类型'));
+  });
+
   const { runPipeline } = await import('../worker.js').catch(() => ({}));
   t('pipeline: 不支持类型返回 error', async () => {
     const r = await runPipeline(bufFromStr('some plain text file'));

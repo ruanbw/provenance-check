@@ -1,15 +1,31 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>provenance-check · AI 内容水印检测</title></head>
-<body>
-<main>
-  <h1>🔍 provenance-check</h1>
-  <p>检测文件是否携带 AI 内容水印 / 凭证(C2PA、元数据指纹、厂商痕迹)</p>
-  <div id="drop">拖拽文件到这里,或点击选择<input type="file" id="file" hidden></div>
-  <p>🔒 所有检测都在你的浏览器本地完成,文件不会上传</p>
-  <div id="progress"></div>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>provenance-check · AI 内容水印检测</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config = { darkMode: 'media' };</script>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100 font-sans antialiased">
+<main class="max-w-3xl mx-auto px-4 py-8">
+  <h1 class="text-2xl font-bold">🔍 provenance-check</h1>
+  <p class="text-sm text-slate-500 dark:text-slate-400 mb-6">检测文件是否携带 AI 内容水印 / 凭证(C2PA、元数据指纹、厂商痕迹)</p>
+  <div id="drop" class="border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-2xl p-12 text-center cursor-pointer transition-colors bg-white dark:bg-slate-800">
+    <strong>拖拽文件到这里,或点击选择</strong>
+    <input type="file" id="file" accept=".jpg,.jpeg,.png,.webp,.mp4,.mp3,.wav" hidden>
+    <div class="text-sm text-slate-500 dark:text-slate-400 mt-2">支持 JPG / PNG / WebP / MP4 / MP3 / WAV</div>
+  </div>
+  <p class="text-xs text-slate-500 dark:text-slate-400 text-center mt-3">🔒 所有检测都在你的浏览器本地完成,文件不会上传</p>
+  <div id="progress" class="hidden my-6 text-slate-500 dark:text-slate-400">
+    <div>准备中…</div>
+    <div class="h-1.5 bg-slate-200 dark:bg-slate-700 rounded overflow-hidden mt-2"><div id="fill" class="h-full w-0 bg-blue-500 transition-all"></div></div>
+  </div>
   <div id="result"></div>
+  <div class="text-xs text-slate-500 dark:text-slate-400 mt-8 pt-4 border-t border-slate-200 dark:border-slate-700">
+    免责声明:检测结果仅供参考。未检测到痕迹不代表内容不是 AI 生成的(水印可被剥离,许多模型不携带凭证)。检测能力有限:SynthID 图像/音频水印无法本地检测,请前往 Google 图片搜索官方验证。
+  </div>
 </main>
 <script type="module" src="main.js"></script>
-</body></html>
+</body>
+</html>
