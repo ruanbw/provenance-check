@@ -28,20 +28,27 @@ export function renderReport(container, result) {
     { title: 'SynthID 检测', meta: '', lines: ['图像/音频 SynthID 水印无法在本地检测。如怀疑来自 Google 系模型,请前往 Google 图片搜索官方验证。'] },
   ];
 
+  // 宫格卡片:内容直接展示,无需点击展开
+  const grid = document.createElement('div');
+  grid.className = 'grid grid-cols-1 md:grid-cols-2 gap-3 mt-6';
   for (const c of cards) {
-    const details = document.createElement('details');
-    details.className = 'card bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4 mb-3';
-    const s = document.createElement('summary');
-    s.className = 'cursor-pointer font-semibold';
-    s.textContent = c.title;
-    if (c.meta) { const m = document.createElement('span'); m.className = 'text-sm text-slate-500 dark:text-slate-400 ml-2 font-normal'; m.textContent = c.meta; s.appendChild(m); }
-    details.appendChild(s);
+    const card = document.createElement('div');
+    card.className = 'card bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl p-4';
+    const head = document.createElement('div');
+    head.className = 'flex items-baseline justify-between gap-2 mb-2';
+    const title = document.createElement('h3');
+    title.className = 'font-semibold';
+    title.textContent = c.title;
+    head.appendChild(title);
+    if (c.meta) { const m = document.createElement('span'); m.className = 'text-sm text-slate-500 dark:text-slate-400 font-normal'; m.textContent = c.meta; head.appendChild(m); }
+    card.appendChild(head);
     const pre = document.createElement('pre');
-    pre.className = 'mt-2 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded p-2 text-xs overflow-x-auto whitespace-pre-wrap break-all';
+    pre.className = 'bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded p-2 text-xs overflow-x-auto whitespace-pre-wrap break-all';
     pre.textContent = c.lines.join('\n') || '(无)';
-    details.appendChild(pre);
-    container.appendChild(details);
+    card.appendChild(pre);
+    grid.appendChild(card);
   }
+  container.appendChild(grid);
 }
 
 function c2paMeta(c2pa) {

@@ -93,6 +93,12 @@ export async function allTests() {
       verdict: { level: 'confirmed', title: '确定由 AI 工具生成', summary: '确定由 Adobe Firefly 生成', evidence: ['x'] },
     });
     assert(el.querySelector('.badge') && el.querySelectorAll('.card').length === 5, '应有徽章与 5 张卡片');
+    assert(el.querySelector('details') === null, '不应使用折叠手风琴(details)');
+    for (const card of el.querySelectorAll('.card')) {
+      assert(card.querySelector('pre') !== null, '卡片内容应直接可见(无需点击)');
+    }
+    const fpCard = el.querySelectorAll('.card')[2];
+    assert(fpCard.textContent.includes('厂商指纹'), '卡片标题直接可见');
   });
   t('report: 渲染错误', () => {
     const el = document.createElement('div');
