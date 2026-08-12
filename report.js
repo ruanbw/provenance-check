@@ -25,7 +25,17 @@ export function renderReport(container, result) {
     { title: '元数据取证', meta: result.fields.length + ' 个字段', lines: result.fields.map(f => `${f.group}/${f.key} = ${f.value}`) },
     { title: '厂商指纹', meta: result.fingerprints.length + ' 项命中', lines: result.fingerprints.map(f => `[${f.strength}] ${f.vendor}:${f.note}`) },
     { title: '显式标识提示', meta: '', lines: ['请同时留意图片角落/边缘是否有 AI 生成角标(国内平台强制要求显式标识)。'] },
-    { title: 'SynthID 检测', meta: '', lines: ['图像/音频 SynthID 水印无法在本地检测。如怀疑来自 Google 系模型,请前往 Google 图片搜索官方验证。'] },
+    {
+      title: 'SynthID 检测', meta: '', lines: [
+        '图像/音频 SynthID 水印无法在本地检测(检测器未公开)。',
+        '如怀疑来自 Google 系模型,请通过以下官方渠道验证:',
+      ],
+      links: [
+        { text: 'Google 图片搜索 —— 上传图片后查看"关于此图片"是否标注 AI 生成', href: 'https://images.google.com/' },
+        { text: 'Google 官方说明:搜索结果中的 AI 生成内容标注', href: 'https://www.google.com/search/howsearchworks/ai-generated-content/' },
+        { text: 'Google DeepMind:SynthID 技术介绍', href: 'https://deepmind.google/technologies/synthid/' },
+      ],
+    },
   ];
 
   // 宫格卡片:内容直接展示,无需点击展开
@@ -46,6 +56,22 @@ export function renderReport(container, result) {
     pre.className = 'bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded p-2 text-xs overflow-x-auto whitespace-pre-wrap break-all';
     pre.textContent = c.lines.join('\n') || '(无)';
     card.appendChild(pre);
+    if (c.links) {
+      const ul = document.createElement('ul');
+      ul.className = 'mt-2 space-y-1';
+      for (const l of c.links) {
+        const li = document.createElement('li');
+        const a = document.createElement('a');
+        a.href = l.href;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.className = 'text-blue-600 dark:text-blue-400 underline text-xs break-all';
+        a.textContent = l.text;
+        li.appendChild(a);
+        ul.appendChild(li);
+      }
+      card.appendChild(ul);
+    }
     grid.appendChild(card);
   }
   container.appendChild(grid);

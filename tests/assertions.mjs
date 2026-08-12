@@ -99,6 +99,9 @@ export async function allTests() {
     }
     const fpCard = el.querySelectorAll('.card')[2];
     assert(fpCard.textContent.includes('厂商指纹'), '卡片标题直接可见');
+    const synthCard = el.querySelectorAll('.card')[4];
+    const synthLink = synthCard.querySelector('a');
+    assert(synthLink !== null && synthLink.href === 'https://images.google.com/', 'SynthID 卡片应给出 Google 官方验证地址');
   });
   t('report: 渲染错误', () => {
     const el = document.createElement('div');
